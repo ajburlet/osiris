@@ -112,7 +112,7 @@ inline void OEventSystem::emit(Args&&... aArgs)
 }
     
 template<typename... EventTypes>
-void OEventSystem::subscribe(OEventListener<EventTypes...>& listener) 
+inline void OEventSystem::subscribe(OEventListener<EventTypes...>& listener) 
 {
     if (listener._unsubscribe) [[unlikely]] {
         throw OEx("Listener is already subscribed to another event system");
@@ -124,13 +124,13 @@ void OEventSystem::subscribe(OEventListener<EventTypes...>& listener)
 }
 
 template<typename... EventTypes>
-void OEventSystem::unsubscribe(OEventListener<EventTypes...>& listener) 
+inline void OEventSystem::unsubscribe(OEventListener<EventTypes...>& listener) 
 {
     (unregisterReceiver<EventTypes>(&listener), ...);
     listener._unsubscribe = {};
 }
     
-void OEventSystem::consume()
+inline void OEventSystem::consume()
 {
     OScopeGuard guard([&](){
         _buffer.clear();
