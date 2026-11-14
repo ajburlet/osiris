@@ -18,6 +18,8 @@ set (BASE_SOURCES
 	${HDR_DIR}/OEventType.hpp
 	${SRC_DIR}/OFile.cpp
 	${HDR_DIR}/OFile.h
+	${HDR_DIR}/OGLFWWindowSystem.h
+	${SRC_DIR}/OGLFWWindowSystem.cpp
 	${HDR_DIR}/OGlobalEventEmitter.hpp
 	${HDR_DIR}/OGlobalEventListener.hpp
 	${HDR_DIR}/OGlobalEventSystem.h
@@ -35,6 +37,10 @@ set (BASE_SOURCES
     ${HDR_DIR}/OStringDefs.h
 	${SRC_DIR}/OTimeIndex.cpp
 	${HDR_DIR}/OTimeIndex.h
+    ${SRC_DIR}/OWindowSystem.cpp
+    ${HDR_DIR}/OWindowSystem.h
+    ${HDR_DIR}/OWindowSystemEvents.h
+    ${HDR_DIR}/OWindowSystemInputDefs.h
 	${HDR_DIR}/defs.h
 )
 source_group("Base" FILES ${BASE_SOURCES})
@@ -225,7 +231,8 @@ include_directories(./include
 		    ${PROJECT_SOURCE_DIR}/dependencies/glload/include
 		    ${PROJECT_SOURCE_DIR}/dependencies/FreeGLUT/freeglut/freeglut/include
 		    ${PROJECT_SOURCE_DIR}/dependencies/freetype2/include
-		    ${PROJECT_SOURCE_DIR}/dependencies/glm)
+		    ${PROJECT_SOURCE_DIR}/dependencies/glm
+            ${PROJECT_SOURCE_DIR}/dependencies/glfw/include)
 
 add_definitions(-DOSIRISSDK_EXPORTS -DOSIRIS_DLL_NAME="OsirisSDK.dll")
 
@@ -235,9 +242,9 @@ target_compile_features(OsirisSDK PRIVATE cxx_std_23)
 
 # debug/release
 if(CMAKE_BUILD_TYPE EQUAL "DEBUG")
-	target_link_libraries(OsirisSDK freeglut_staticd freetyped glload)
+	target_link_libraries(OsirisSDK freeglut_staticd freetyped glload glfwd)
 else()
-	target_link_libraries(OsirisSDK freeglut_static freetype glload)
+	target_link_libraries(OsirisSDK freeglut_static freetype glload glfw)
 endif()
 
 add_subdirectory(tests)
