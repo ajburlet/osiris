@@ -1,6 +1,5 @@
 #pragma once
 
-#include <functional>
 #include <memory>
 #include <cstdint>
 
@@ -27,6 +26,8 @@ public:
        
         Framework framework = Framework::glfw;      ///< Active window framework backend.
         OString   title = "Osiris Engine window";   ///< Window title bar text string.
+        int32_t   x = 0;                            ///< Initial window X position in screen coordinates.
+        int32_t   y = 0;                            ///< Initial window Y position in screen coordinates.
         uint32_t  width = 1280;                     ///< Initial window width in pixels.
         uint32_t  height = 720;                     ///< Initial window height in pixels.
         bool      vsync = true;                     ///< Vertical synchronization toggle state.

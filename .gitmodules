@@ -13,3 +13,6 @@
 [submodule "Osiris/dependencies/glfw"]
 	path = Osiris/dependencies/glfw
 	url = https://github.com/glfw/glfw.git
+[submodule ".\\Osiris\\dependencies\\glad"]
+	path = .\\Osiris\\dependencies\\glad
+	url = https://github.com/Dav1dde/glad.git

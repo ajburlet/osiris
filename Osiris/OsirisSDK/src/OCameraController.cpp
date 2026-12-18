@@ -1,7 +1,7 @@
 #include "OsirisSDK/OException.h"
 #include "OsirisSDK/OApplication.h"
 #include "OsirisSDK/OObject.h"
-#include "OsirisSDK/OEvent.h"
+#include "OsirisSDK/OGlobalEventSystem.h"
 #include "OsirisSDK/OVector.hpp"
 #include "OsirisSDK/OQuaternion.hpp"
 #include "OsirisSDK/OMatrixStack.h"
@@ -10,7 +10,6 @@
 #include "OsirisSDK/OCamera.h"
 #include "OsirisSDK/OMath.h"
 #include "OsirisSDK/OTimeIndex.h"
-#include "OsirisSDK/OEventDefs.h"
 
 using namespace std;
 
@@ -38,7 +37,7 @@ OCameraController::OCameraController(OApplication * app,
 	setMovementMaxSpeed(movementMaxSpeed);
 	setMovementAcceleration(movementAcceleration);
 	setMouseSensitivity(1.0f);
-	updateApplication();
+	OGlobalEventSystem()->subscribe(*this);
 }
 
 OCameraController::~OCameraController()
@@ -79,12 +78,8 @@ float OCameraController::mouseSensitivity() const
 }
 
 
-void OCameraController::setMoveEventKey(OKeyCode key, CameraMoveDir camEvt)
+void OCameraController::setMoveEventKey(OKey key, CameraMoveDir camEvt)
 {
-	if (_keyBind.size() == 0) {
-		_app->addEventRecipient(OEventType::KeyboardPressEvent, this);
-		_app->addEventRecipient(OEventType::KeyboardReleaseEvent, this);
-	}
 	_keyBind[key] = camEvt;
 }
 
@@ -107,30 +102,27 @@ void OCameraController::update(const OTimeIndex& timeIndex, int step_us)
 	_app->camera()->state()->update(timeIndex, step_us);
 }
 
-void OCameraController::onKeyboardPress(const OKeyboardPressEvent * evt)
+void OCameraController::onEvent(const OKeyEvent& event)
 {
-	map<OKeyCode, CameraMoveDir>::iterator it;
-	if ((it = _keyBind.find(evt->code())) == _keyBind.end()) return;
+	if (event.action == OButtonAction::Repeat) return;
+	map<OKey, CameraMoveDir>::iterator it;
+	if ((it = _keyBind.find(event.keyCode)) == _keyBind.end()) return;
 
-	if (isMovementKeyPressed(it->second)) return;
+	if (event.action == OButtonAction::Press) {
+		if (isMovementKeyPressed(it->second)) return;
 
-	OState* camState = _app->camera()->state();
+		OState* camState = _app->camera()->state();
 
-	float dir;
-	OVectorAxis axis = directionToAxis(it->second, &dir);
-	camState->motionComponent(2)[axis] = dir*_movementAcceleration;
-	camState->minConstraint(1)->setValue(axis, false);
-	_pressedKeys[it->second] = true;
-	_pressedKeys[inverseDir(it->second)] = false;
-}
+		float dir;
+		OVectorAxis axis = directionToAxis(it->second, &dir);
+		camState->motionComponent(2)[axis] = dir*_movementAcceleration;
+		camState->minConstraint(1)->setValue(axis, false);
+		_pressedKeys[it->second] = true;
+		_pressedKeys[inverseDir(it->second)] = false;
+		return;
+	}
 
-void OCameraController::onKeyboardRelease(const OKeyboardPressEvent * evt)
-{
-	map<OKeyCode, CameraMoveDir>::iterator it;
-	if ((it = _keyBind.find(evt->code())) == _keyBind.end()) return;
-	
 	if (!isMovementKeyPressed(it->second)) return;
-
 	OState* camState = _app->camera()->state();
 	OVectorAxis axis = directionToAxis(it->second);
 	float accSign = OMath::reverseSign(camState->motionComponent(1)[axis]);
@@ -139,57 +131,38 @@ void OCameraController::onKeyboardRelease(const OKeyboardPressEvent * evt)
 	_pressedKeys[it->second] = false;
 }
 
-void OCameraController::onMouseMove(const OMouseMoveEvent * evt)
+void OCameraController::onEvent(const OMouseMovedEvent& event)
 {
 	/* making sure it's either passive mouse movement or enabled with the mouse button pressed */
 	if (_orMode == PassiveOrientation || (_orMode == ActiveOrientation && _activeMoveMouseBtnPressed == true)) {
 		/* setting deltas */
-		_delta_mouse_x = _last_mouse_x - evt->x();
-		_delta_mouse_y = _last_mouse_y - evt->y();
+		const int mouseX = static_cast<int>(event.xPos);
+		const int mouseY = static_cast<int>(event.yPos);
+		_delta_mouse_x = _last_mouse_x - mouseX;
+		_delta_mouse_y = _last_mouse_y - mouseY;
 
 		/* setting last mouse position */
-		_last_mouse_x = evt->x();
-		_last_mouse_y = evt->y();
+		_last_mouse_x = mouseX;
+		_last_mouse_y = mouseY;
 	}
 }
 
-void OCameraController::onMouseClick(const OMouseClickEvent * evt)
+void OCameraController::onEvent(const OMouseButtonEvent& event)
 {
-	if (evt->button() != _orMouseBtn)  return;
-	
-	switch (evt->status()) {
-	case OMouseButtonStatus::Press:
+	if (event.button != _orMouseBtn) return;
+
+	switch (event.action) {
+	case OButtonAction::Press:
 		_activeMoveMouseBtnPressed = true;
-		_last_mouse_x = evt->x();
-		_last_mouse_y = evt->y();
+		_last_mouse_x = static_cast<int>(event.xPos);
+		_last_mouse_y = static_cast<int>(event.yPos);
 		break;
-	case OMouseButtonStatus::Release:
+	case OButtonAction::Release:
 		_activeMoveMouseBtnPressed = false;
 		_last_mouse_x = -1;
 		_last_mouse_y = -1;
 		break;
-	}
-}
-
-void OCameraController::updateApplication() 
-{
-	switch (_orMode) {
-	case ActiveOrientation:
-		_app->addEventRecipient(OEventType::MouseClickEvent, this);
-		_app->addEventRecipient(OEventType::MouseActiveMoveEvent, this);
-		_app->removeEventRecipient(OEventType::MousePassiveMoveEvent, this);
-		break;
-
-	case PassiveOrientation:
-		_app->removeEventRecipient(OEventType::MouseClickEvent, this);
-		_app->removeEventRecipient(OEventType::MouseActiveMoveEvent, this);
-		_app->addEventRecipient(OEventType::MousePassiveMoveEvent, this);
-		break;
-		
-	case OrientationDisabled:
-		_app->removeEventRecipient(OEventType::MouseClickEvent, this);
-		_app->removeEventRecipient(OEventType::MouseActiveMoveEvent, this);
-		_app->removeEventRecipient(OEventType::MousePassiveMoveEvent, this);
+	case OButtonAction::Repeat:
 		break;
 	}
 }

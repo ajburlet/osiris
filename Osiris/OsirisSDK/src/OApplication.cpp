@@ -1,12 +1,8 @@
 #include <chrono>
 #include <thread>
 
-#include "OsirisSDK/GLdefs.h"
 #include "OsirisSDK/OException.h"
 #include "OsirisSDK/OVector.hpp"
-#include "OsirisSDK/OMap.hpp"
-#include "OsirisSDK/OList.hpp"
-#include "OsirisSDK/OObject.h"
 #include "OsirisSDK/OTrashBin.h"
 #include "OsirisSDK/OChronometer.h"
 #include "OsirisSDK/OStats.hpp"
@@ -15,6 +11,7 @@
 #include "OsirisSDK/ORenderingEngine.h"
 #include "OsirisSDK/OOpenGL.h"
 #include "OsirisSDK/OResourceFactory.h"
+#include "OsirisSDK/OGlobalEventSystem.h"
 
 #include "OsirisSDK/OApplication.h"
 
@@ -26,10 +23,6 @@ using namespace std;
 
 
 struct OApplication::Impl {
-	using ObjectList = OList<OObject*>;
-	using EventRecipientMap = OMap<OEventType, ObjectList>;
-	using EventQueue = OList<OEvent*>;
-
 	Impl(uint32_t aTargetFPS, uint32_t aSimulationStep_us) :
 		targetFPS(aTargetFPS),
 		simulationStep_us(aSimulationStep_us),
@@ -40,19 +33,13 @@ struct OApplication::Impl {
 	{
 	}
 
-	~Impl() {
-		if (engine != nullptr) delete engine;
-	}
-
-
 	uint32_t		targetFPS;
 	uint32_t		simulationStep_us;
-	ORenderingEngine*	engine				= nullptr;
+	std::unique_ptr<OGraphicsAPI> graphicsAPI;
+	std::unique_ptr<ORenderingEngine> engine;
 	OResourceFactory resourceFactory;
 	OCamera			cam;
 	OTrashBin		trashBin;
-	EventRecipientMap	eventRecipients;
-	EventQueue		eventQueue;
 	OStats<float>		fpsStats;
 	OStats<int>		idleTimeStats;
 	OStats<int>		renderTimeStats;
@@ -65,69 +52,63 @@ struct OApplication::Impl {
 
 OApplication* OApplication::_activeInstance = NULL;
 
-OApplication::OApplication(const char* aTitle, int aArgc, char **aArgv, GraphicsAPI aGraphicsAPI, 
+OApplication::OApplication(const char* aTitle, int, char **, GraphicsAPI aGraphicsAPI,
 			   int aWindowPosX, int aWindowPosY, int aWindowWidth, int aWindowHeight, 
 			   int aTargetFPS, int aSimulationStep_us) 
 {
 	if (_activeInstance != NULL) throw OEx("There is already an OApplication instance created.");
-	_activeInstance = this;
+	if (aWindowWidth <= 0 || aWindowHeight <= 0) {
+		throw OEx("Window dimensions must be positive.");
+	}
 
 	_impl = std::make_unique<Impl>(aTargetFPS, aSimulationStep_us);
 
-	/* GLUT init */
-	glutInit(&aArgc, aArgv);
-	glutInitDisplayMode(GLUT_DOUBLE | GLUT_ALPHA | GLUT_DEPTH | GLUT_STENCIL);
-	glutInitContextVersion(OSIRIS_GL_VERSION);
-	glutInitContextProfile(GLUT_CORE_PROFILE);
-	glutInitWindowSize(aWindowWidth, aWindowHeight);
-	glutInitWindowPosition(aWindowPosX, aWindowPosY);
-	int window = glutCreateWindow(aTitle);
-	glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_CONTINUE_EXECUTION);
-	glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_CONTINUE_EXECUTION);
-
-	/* init rendering engine init */
-	OGraphicsAPI* graphics_api = nullptr;
-	
-	auto error_cb = [graphics_api, window]() {
-		if (graphics_api != nullptr) delete graphics_api;
-		glutDestroyWindow(window);
-	};
+	OWindowSystem::Properties windowProperties;
+	windowProperties.title = aTitle;
+	windowProperties.x = aWindowPosX;
+	windowProperties.y = aWindowPosY;
+	windowProperties.width = static_cast<uint32_t>(aWindowWidth);
+	windowProperties.height = static_cast<uint32_t>(aWindowHeight);
+	_windowSystem = OWindowSystem::Create(windowProperties);
 
 	switch (aGraphicsAPI) {
 	case GraphicsAPI::OpenGL:
-		OExPointerCheckCb(graphics_api = new OOpenGL, error_cb);
+		_impl->graphicsAPI = std::make_unique<OOpenGL>();
 		break;
 	default:
-		error_cb();
 		throw OEx("Unknow graphics API.");
 	}
-	OExPointerCheckCb(_impl->engine = new ORenderingEngine(*graphics_api), error_cb);
-
-	/* setup callbacks */
-	glutDisplayFunc(displayCallback);
-	glutKeyboardFunc(keyboardCallback);
-	glutKeyboardUpFunc(keyboardUpCallback);
-	glutMouseFunc(mouseCallback);
-	glutMotionFunc(mouseActiveMoveCallback);
-	glutPassiveMotionFunc(mousePassiveMoveCallback);
-	glutReshapeFunc(resizeCallback);
+	_impl->engine = std::make_unique<ORenderingEngine>(*_impl->graphicsAPI);
+	if (_windowSystem->getHeight() > 0) {
+		_impl->cam.setAspectRatio(
+			static_cast<float>(_windowSystem->getWidth()) / _windowSystem->getHeight());
+	}
 
 	/* initializing simulation time frame */
 	OTimeIndex::init();
 	_impl->simulationTimeIndex = OTimeIndex::current();
 	_impl->lastRenderTimeIndex = 0;
+	_activeInstance = this;
 }
 
 OApplication::OApplication(OApplication&& aOther)
-	: _impl(std::move(aOther)._impl)
-{}
+	: _windowSystem(std::move(aOther._windowSystem)),
+	  _impl(std::move(aOther._impl))
+{
+	if (_activeInstance == &aOther) _activeInstance = this;
+}
 
 OApplication::~OApplication()
-= default;
+{
+	if (_activeInstance == this) _activeInstance = nullptr;
+}
 
 OApplication& OApplication::operator=(OApplication&& aOther)
 {
-	_impl = std::move(aOther)._impl;
+	if (_activeInstance == this) _activeInstance = nullptr;
+	_impl = std::move(aOther._impl);
+	_windowSystem = std::move(aOther._windowSystem);
+	if (_activeInstance == &aOther) _activeInstance = this;
 	return *this;
 }
 
@@ -138,12 +119,12 @@ OCamera * OApplication::camera()
 
 int OApplication::windowWidth() const
 {
-	return glutGet(GLUT_WINDOW_WIDTH);
+	return static_cast<int>(_windowSystem->getWidth());
 }
 
 int OApplication::windowHeight() const
 {
-	return glutGet(GLUT_WINDOW_HEIGHT);
+	return static_cast<int>(_windowSystem->getHeight());
 }
 
 int OApplication::targetFPS() const
@@ -166,27 +147,12 @@ void OApplication::setSimulationStep(int aSimulationStep)
 	_impl->simulationStep_us = aSimulationStep;
 }
 
-void OApplication::addEventRecipient(OEventType aEventType, OObject * aRecipient)
-{
-	bool exists = false;
-	for (auto recipient : _impl->eventRecipients[aEventType]) {
-		if (recipient == aRecipient) {
-			exists = true;
-			break;
-		}
-	}
-	if (!exists) _impl->eventRecipients[aEventType].pushBack(aRecipient);
-}
-
-void OApplication::removeEventRecipient(OEventType aEventType, OObject * aRecipient)
-{
-	_impl->eventRecipients[aEventType].remove(aRecipient);
-}
-
 void OApplication::start()
 {
 	init();
-	glutMainLoop();
+	while (!_windowSystem->shouldClose()) {
+		loopIteration();
+	}
 }
 
 OTrashBin & OApplication::trashBin()
@@ -235,37 +201,12 @@ void OApplication::clearScreen()
 	_impl->engine->clearRenderTarget(_impl->clearColor);
 }
 
-int OApplication::eventRecipientCount(OEventType aType)
-{
-	auto it = _impl->eventRecipients.find(aType);
-	if (it == _impl->eventRecipients.end()) return 0;
-	return it.value().size();
-}
-
-void OApplication::queueEvent(OEvent * evt)
-{
-	_impl->eventQueue.pushBack(evt);
-}
-
-void OApplication::processEvents()
-{
-	while (_impl->eventQueue.empty() == false) {
-		OEvent *cur = _impl->eventQueue.front();
-		for (auto recipient : _impl->eventRecipients[cur->type()]) {
-			recipient->processEvent(cur);
-		}
-		delete cur;
-		_impl->eventQueue.popFront();
-	}
-}
-
 void OApplication::loopIteration()
 {
 	OChronometer cron;
 
 	/* getting started on the iteration */
 	clearScreen();
-	processEvents();
 
 	/* running the simulation */
 	cron.partial();
@@ -301,67 +242,15 @@ void OApplication::loopIteration()
 	_impl->engine->flush();
 	_impl->engine->waitUntilCompleted();
 	_impl->engine->trashBin().clear();
-	glutSwapBuffers();
-	glutPostRedisplay();
+	_windowSystem->onUpdate();
+	if (_windowSystem->getHeight() > 0) {
+		_impl->cam.setAspectRatio(
+			static_cast<float>(_windowSystem->getWidth()) / _windowSystem->getHeight());
+	}
+	OGlobalEventSystem()->consume();
 	
 	_impl->renderTimeStats.add(cron.partial());
 
 	/* clear trash bin */
 	_impl->trashBin.clear();
-}
-
-void OApplication::keyboardCallback(unsigned char key, int mouse_x, int mouse_y)
-{
-	if (_activeInstance->eventRecipientCount(OEventType::KeyboardPressEvent)) {
-		OKeyboardPressEvent *evt = new OKeyboardPressEvent((OKeyCode)key, mouse_x, mouse_y, true);
-		_activeInstance->queueEvent(evt);
-	}
-}
-
-void OApplication::keyboardUpCallback(unsigned char key, int mouse_x, int mouse_y)
-{
-	if (_activeInstance->eventRecipientCount(OEventType::KeyboardReleaseEvent)) {
-		OKeyboardPressEvent *evt = new OKeyboardPressEvent((OKeyCode)key, mouse_x, mouse_y, false);
-		_activeInstance->queueEvent(evt);
-	}
-}
-
-void OApplication::mouseCallback(int button, int state, int x, int y)
-{
-	if (_activeInstance->eventRecipientCount(OEventType::MouseClickEvent) > 0) {
-		OMouseClickEvent *evt = new OMouseClickEvent((OMouseButton)button, (OMouseButtonStatus)state, x, y);
-		_activeInstance->queueEvent(evt);
-	}
-}
-
-void OApplication::mouseActiveMoveCallback(int x, int y)
-{
-	if (_activeInstance->eventRecipientCount(OEventType::MouseActiveMoveEvent) > 0) {
-		OMouseMoveEvent *evt = new OMouseMoveEvent(OMouseMovementType::Active, x, y);
-		_activeInstance->queueEvent(evt);
-	}
-}
-
-void OApplication::mousePassiveMoveCallback(int x, int y)
-{
-	if (_activeInstance->eventRecipientCount(OEventType::MousePassiveMoveEvent) > 0) {
-		OMouseMoveEvent *evt = new OMouseMoveEvent(OMouseMovementType::Passive, x, y);
-		_activeInstance->queueEvent(evt);
-	}
-}
-
-void OApplication::resizeCallback(int width, int height)
-{
-	if (_activeInstance->eventRecipientCount(OEventType::ResizeEvent) > 0) {
-		OResizeEvent *evt = new OResizeEvent(width, height);
-
-		glViewport(0, 0, (GLsizei)width, (GLsizei)height);
-		_activeInstance->camera()->setAspectRatio((float)width / height);
-		_activeInstance->queueEvent(evt);
-	}
-}
-
-void OApplication::displayCallback()
-{
-	_activeInstance->loopIteration();
 }

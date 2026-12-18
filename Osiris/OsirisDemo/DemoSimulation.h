@@ -1,12 +1,12 @@
 #pragma once
 #include <OsirisSDK/OSimulation.h>
-#include <OsirisSDK/OObject.h>
+#include <OsirisSDK/OGlobalEventListener.hpp>
 #include <OsirisSDK/OEntity.h>
 #include <OsirisSDK/OCameraController.h>
 #include <OsirisSDK/OFont.h>
 #include <OsirisSDK/OText2D.h>
 
-class DemoSimulation : public OSimulation, public OObject
+class DemoSimulation : public OSimulation, public OGlobalEventListener<OKeyEvent>
 {
 public:
 	DemoSimulation(int argc, char **argv);
@@ -17,7 +17,7 @@ public:
 
 	void update(const OTimeIndex& idx, int step_us) override;
 
-	void onKeyboardPress(const OKeyboardPressEvent *evt);
+	void onEvent(const OKeyEvent& event) override;
 private:
 	OCameraController _camCtrl;
 	OFont* _fontCourier;
@@ -28,4 +28,3 @@ private:
 	OEntity* _table;
 	OEntity* _movingPiece;
 };
-

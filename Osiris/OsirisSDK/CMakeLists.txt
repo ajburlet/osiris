@@ -9,9 +9,6 @@ set (BASE_SOURCES
 	${HDR_DIR}/OBaseAllocators.h
 	${SRC_DIR}/OError.cpp
 	${HDR_DIR}/OError.h
-	${SRC_DIR}/OEvent.cpp
-	${HDR_DIR}/OEvent.h
-	${HDR_DIR}/OEventDefs.h
 	${HDR_DIR}/OEventListener.hpp
 	${HDR_DIR}/OEventSystem.hpp
 	${SRC_DIR}/OEventSystem.cpp
@@ -191,7 +188,6 @@ set (MEMORY_SOURCES
 source_group("Memory" FILES ${MEMORY_SOURCES})
 
 set (SIM_SOURCES
-	${SRC_DIR}/OBehavior.cpp
 	${HDR_DIR}/OBehavior.h
 	${SRC_DIR}/OEntity.cpp
 	${HDR_DIR}/OEntity.h
@@ -228,8 +224,6 @@ set (SOURCES
 
 include_directories(./include
 		    ${SHADER_DIR}
-		    ${PROJECT_SOURCE_DIR}/dependencies/glload/include
-		    ${PROJECT_SOURCE_DIR}/dependencies/FreeGLUT/freeglut/freeglut/include
 		    ${PROJECT_SOURCE_DIR}/dependencies/freetype2/include
 		    ${PROJECT_SOURCE_DIR}/dependencies/glm
             ${PROJECT_SOURCE_DIR}/dependencies/glfw/include)
@@ -240,11 +234,6 @@ add_library(OsirisSDK SHARED ${SOURCES})
 target_compile_features(OsirisSDK PRIVATE cxx_std_23)
 #set_property(TARGET OsirisSDK PROPERTY CXX_STANDARD 23)
 
-# debug/release
-if(CMAKE_BUILD_TYPE EQUAL "DEBUG")
-	target_link_libraries(OsirisSDK freeglut_staticd freetyped glload glfwd)
-else()
-	target_link_libraries(OsirisSDK freeglut_static freetype glload glfw)
-endif()
+target_link_libraries(OsirisSDK PUBLIC glad_gl_core_46 PRIVATE freetype glfw)
 
 add_subdirectory(tests)

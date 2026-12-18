@@ -1,3 +1,6 @@
+#include "OsirisSDK/GLdefs.h"
+
+#define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 
 #include "OsirisSDK/OException.h"
@@ -47,6 +50,8 @@ inline OKeyModifier translateGLFWMods(int glfwMods)
 
 struct OGLFWWindowSystem::Impl {
     OString   title;
+    int32_t   x;
+    int32_t   y;
     uint32_t  width;
     uint32_t  height;
     bool      vsync;
@@ -77,29 +82,44 @@ void OGLFWWindowSystem::Impl::init()
         if (!glfwInit()) {
             throw OEx("Failed to initialize GLFW");
         }
-        glfwSetErrorCallback([](int error, const char* description){
-            throw OEx(OString::Fmt("GLFW Error #%d: %s", error, description));
-        });
         initialized = true;
     }
 
-    // Configure OpenGL context profile (Core 4.5)
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    for (int major = OSIRIS_GL_MAX_VERSION_MAJOR;
+         major >= OSIRIS_GL_MIN_VERSION_MAJOR && window == nullptr;
+         --major) {
+        const int maxMinor = major == OSIRIS_GL_MAX_VERSION_MAJOR
+            ? OSIRIS_GL_MAX_VERSION_MINOR
+            : (major == OSIRIS_GL_MIN_VERSION_MAJOR ? OSIRIS_GL_MIN_VERSION_MINOR : 0);
+        const int minMinor = major == OSIRIS_GL_MIN_VERSION_MAJOR
+            ? OSIRIS_GL_MIN_VERSION_MINOR
+            : 0;
+        for (int minor = maxMinor; minor >= minMinor && window == nullptr; --minor) {
+            glfwDefaultWindowHints();
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, major);
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, minor);
+            glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 #ifdef __APPLE__
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+            glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #endif
 
-    window = glfwCreateWindow(static_cast<int>(width), 
-                                static_cast<int>(height),
-                                title.cString(), nullptr, nullptr);
+            window = glfwCreateWindow(static_cast<int>(width),
+                                      static_cast<int>(height),
+                                      title.cString(), nullptr, nullptr);
+        }
+    }
     if (!window) {
-        throw OEx("Failed to create GLFW window!");
+        throw OEx("Failed to create an OpenGL context supported by the driver.");
     }
 
     glfwMakeContextCurrent(window);
+    glfwSetWindowPos(window, x, y);
     glfwSetWindowUserPointer(window, this);
+    int framebufferWidth;
+    int framebufferHeight;
+    glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
+    width = static_cast<uint32_t>(framebufferWidth);
+    height = static_cast<uint32_t>(framebufferHeight);
     setVSync(vsync);
     subscribeToEvents();
 }
@@ -135,11 +155,16 @@ void OGLFWWindowSystem::Impl::subscribeToEvents()
         OGlobalEventSystem()->emit<OMouseMovedEvent>(xpos, ypos);
     });
 
-    glfwSetMouseButtonCallback(window, [](GLFWwindow*, int button, int action, int mods) {
+    glfwSetMouseButtonCallback(window, [](GLFWwindow* win, int button, int action, int mods) {
+        double xPos;
+        double yPos;
+        glfwGetCursorPos(win, &xPos, &yPos);
         OGlobalEventSystem()->emit<OMouseButtonEvent>(
             translateGLFWMouseButton(button),
             translateGLFWAction(action),
-            translateGLFWMods(mods)
+            translateGLFWMods(mods),
+            xPos,
+            yPos
         );
     });
 
@@ -158,6 +183,8 @@ OGLFWWindowSystem::OGLFWWindowSystem(const Properties& aProps)
     : _impl(std::make_unique<OGLFWWindowSystem::Impl>(
                 Impl{
                     .title = aProps.title,
+                    .x = aProps.x,
+                    .y = aProps.y,
                     .width = aProps.width,
                     .height = aProps.height,
                     .vsync = aProps.vsync,

@@ -32,16 +32,6 @@ public:
 	 */
 	virtual ~OEntity();
 
-	/**
-	 @brief Main event handle.
-
-	 This is meant to be called by OApplication class objects. This method should not me overriden, since event
-	 handling should be processed by the behavior object.
-
-	 @param evt Event class object.
-	 */
-	void processEvent(const OEvent* evt);
-
 	void update(const OTimeIndex& timeIndex, int step_us);
 
 	void equalizeState();

@@ -203,14 +203,14 @@ void OOpenGLResourceCommandEncoder::load(ORenderComponents& aRenderComponents)
 		default:
 			throw OEx("Invalid variable type.");
 		}
-		encode(Bind(glEnableVertexAttribArray, attr.index()));
-		encode(Bind(glVertexAttribPointer, attr.index(), size, type, GL_FALSE, 
+		encode(std::bind(glEnableVertexAttribArray, attr.index()));
+		encode(std::bind(glVertexAttribPointer, attr.index(), size, type, GL_FALSE,
 			    vertexDescriptor.stride(), 
 			    reinterpret_cast<GLvoid*>(cummulative_size)));
 		cummulative_size += attr.size();
 	}
 
-	encode(Bind(glBindVertexArray, 0));
+	encode(std::bind(glBindVertexArray, 0));
 	auto& materialIndexBuffer = aRenderComponents.geometry()->materialIndexBuffer();
 	if (materialIndexBuffer.size() > 0) {
 		load(materialIndexBuffer);

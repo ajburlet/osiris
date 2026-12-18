@@ -42,6 +42,8 @@ struct OMouseButtonEvent {
     OMouseButton button;    ///< Specific mouse button identifier.
     OButtonAction action;   ///< Button action state (press, release).
     OKeyModifier mods;      ///< Active modifier flags.
+    double xPos;            ///< Cursor x-axis coordinate position.
+    double yPos;            ///< Cursor y-axis coordinate position.
 };
 
 /**

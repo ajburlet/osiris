@@ -3,6 +3,8 @@
 #include <map>
 
 #include "OsirisSDK/defs.h"
+#include "OsirisSDK/OEventListener.hpp"
+#include "OsirisSDK/OWindowSystemEvents.h"
 
 #ifndef OSIRIS_CAMCTRL_DEFAULT_ACC
 #define OSIRIS_CAMCTRL_DEFAULT_ACC		0.3
@@ -20,7 +22,8 @@ class OApplication;
  Objects from this class will receive input information from mouse and keyboard and move
  the camera and change it's orientation.
  */
-class OAPI OCameraController : public OObject
+class OAPI OCameraController : public OObject,
+                               public OEventListener<OKeyEvent, OMouseMovedEvent, OMouseButtonEvent>
 {
 public:
 	/**
@@ -107,7 +110,7 @@ public:
 	 @param key Key code.
 	 @param camEvt Camera movement event.
 	 */
-	void setMoveEventKey(OKeyCode key, CameraMoveDir camEvt);
+	void setMoveEventKey(OKey key, CameraMoveDir camEvt);
 
 	/**
 	 @brief Updates the camera position and orientation for a given time index.
@@ -117,12 +120,9 @@ public:
 	void update(const OTimeIndex& timeIndex, int step_us);
 
 
-protected:
-	/* from OObject: */
-	virtual void onKeyboardPress(const OKeyboardPressEvent* evt);
-	virtual void onKeyboardRelease(const OKeyboardPressEvent *evt);
-	virtual void onMouseMove(const OMouseMoveEvent* evt);
-	virtual void onMouseClick(const OMouseClickEvent* evt);
+	void onEvent(const OKeyEvent& event) override;
+	void onEvent(const OMouseMovedEvent& event) override;
+	void onEvent(const OMouseButtonEvent& event) override;
 
 private:
 	/* object working parameters */
@@ -138,14 +138,8 @@ private:
 	int _last_mouse_y;
 	int _delta_mouse_x;
 	int _delta_mouse_y;
-	std::map<OKeyCode, CameraMoveDir> _keyBind; /* KeyCode -> Movement direction */
+	std::map<OKey, CameraMoveDir> _keyBind; /* KeyCode -> Movement direction */
 	std::map<CameraMoveDir, bool> _pressedKeys; /* Movement direction -> pressed flag (bool) */
-
-	/**
-	 @brief Updates the application adding the object as a event listener the needed mouse
-	        and keyboard events.
-	 */
-	void updateApplication();
 
 	/**
 	 @brief Check if a key assigned to camera movement is pressed.
@@ -164,6 +158,5 @@ private:
 	 */
 	static OVectorAxis directionToAxis(CameraMoveDir dir, float *sign=NULL);
 };
-
 
 

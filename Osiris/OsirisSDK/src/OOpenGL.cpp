@@ -1,6 +1,7 @@
 #include <string>
 
-#include <glload/gl_load.hpp>
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 
 #include "OsirisSDK/GLdefs.h"
 #include "OsirisSDK/OException.h"
@@ -11,10 +12,20 @@
 
 OOpenGL::OOpenGL() : OGraphicsAPI(Type::OpenGL)
 {
-	glload::LoadFunctions();
-	if (!glload::IsVersionGEQ(OSIRIS_GL_VERSION)) {
-		throw OEx("Incorrect OpenGL version.");
+	const int version = gladLoadGL((GLADloadfunc)glfwGetProcAddress);
+	if (version == 0) {
+		throw OEx("Failed to load OpenGL functions.");
 	}
+	if (GLAD_VERSION_MAJOR(version) < OSIRIS_GL_MIN_VERSION_MAJOR ||
+		(GLAD_VERSION_MAJOR(version) == OSIRIS_GL_MIN_VERSION_MAJOR &&
+		 GLAD_VERSION_MINOR(version) < OSIRIS_GL_MIN_VERSION_MINOR)) {
+		throw OEx("The OpenGL context does not meet the minimum version requirement.");
+	}
+
+	GLint width;
+	GLint height;
+	glfwGetFramebufferSize(glfwGetCurrentContext(), &width, &height);
+	glViewport(0, 0, width, height);
 	
 	/* z-buffer -- TODO: this must be set on the rendering encoders somehow!! */
 	glEnable(GL_DEPTH_TEST);

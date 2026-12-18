@@ -1,10 +1,8 @@
 #pragma once
 
-#include <glload/gl_3_3.h>
-#include <glload/gl_load.hpp>
-#include <gl/freeglut.h>
+#include <glad/gl.h>
 
-#define OSIRIS_GL_VERSION	3, 3
-
-#define Bind std::bind
-
+#define OSIRIS_GL_MIN_VERSION_MAJOR 3
+#define OSIRIS_GL_MIN_VERSION_MINOR 3
+#define OSIRIS_GL_MAX_VERSION_MAJOR 4
+#define OSIRIS_GL_MAX_VERSION_MINOR 6

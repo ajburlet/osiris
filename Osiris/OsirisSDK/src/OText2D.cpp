@@ -6,6 +6,7 @@
 #include "OsirisSDK/OException.h"
 #include "OsirisSDK/OText2D.h"
 #include "OsirisSDK/OApplication.h"
+#include "OsirisSDK/OGlobalEventSystem.h"
 #include "OsirisSDK/OList.hpp"
 #include "OsirisSDK/OVector.hpp"
 #include "OsirisSDK/OArray.hpp"
@@ -90,8 +91,18 @@ OText2D::OText2D(OFont* aFont, uint8_t aFontSize, const OVector2I32& aPosition, 
 	_impl->fontColor = aColor;
 	_impl->updateViewportConversion(OApplication::activeInstance()->windowWidth(),
 					OApplication::activeInstance()->windowHeight());
-	
-	OApplication::activeInstance()->addEventRecipient(OEventType::ResizeEvent, this);
+	OGlobalEventSystem()->subscribe(*this);
+	_eventSubscribed = true;
+}
+
+OText2D::OText2D(OText2D&& aOther)
+{
+	_impl = aOther._impl;
+	aOther._impl = nullptr;
+	OGlobalEventSystem()->subscribe(*this);
+	_eventSubscribed = true;
+	OGlobalEventSystem()->unsubscribe(aOther);
+	aOther._eventSubscribed = false;
 }
 
 OText2D::~OText2D()
@@ -101,9 +112,18 @@ OText2D::~OText2D()
 
 OText2D & OText2D::operator=(OText2D && aOther)
 {
+	if (this == &aOther) return *this;
 	if (_impl != nullptr) delete _impl;
 	_impl = aOther._impl;
 	aOther._impl = nullptr;
+	if (aOther._eventSubscribed) {
+		OGlobalEventSystem()->unsubscribe(aOther);
+		aOther._eventSubscribed = false;
+	}
+	if (!_eventSubscribed) {
+		OGlobalEventSystem()->subscribe(*this);
+		_eventSubscribed = true;
+	}
 	return *this;
 }
 
@@ -212,9 +232,10 @@ void OText2D::render(ORenderingEngine& aRenderingEngine, OMatrixStack*)
 	}
 }
 
-void OText2D::onScreenResize(const OResizeEvent * evt)
+void OText2D::onEvent(const OWindowResizeEvent& event)
 {
-	_impl->updateViewportConversion(evt->width(), evt->height());
+	if (_impl == nullptr || event.width <= 0 || event.height <= 0) return;
+	_impl->updateViewportConversion(
+		static_cast<uint32_t>(event.width), static_cast<uint32_t>(event.height));
 	_impl->updateGlyphPositions();
 }
-

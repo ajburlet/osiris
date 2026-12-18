@@ -72,7 +72,7 @@ void OOpenGLRenderCommandEncoder::setIndexBuffer(OIndexBuffer* aIndexBuffer)
 
 void OOpenGLRenderCommandEncoder::setTexture(OTexture* aTexture, uint32_t aIndex)
 {
-	encode(Bind(glActiveTexture, gOpenGLTextureID[aIndex]));
+	encode(std::bind(glActiveTexture, gOpenGLTextureID[aIndex]));
 	encode([this, aTexture]() {
 		glBindTexture(GL_TEXTURE_2D, (aTexture != nullptr) ? handle(*aTexture) : 0); 
 	});
@@ -109,27 +109,27 @@ void OOpenGLRenderCommandEncoder::setRenderComponents(const ORenderComponents& a
 	};
 
 	if (aRenderComponents.colorBlendingEnabled()) {
-		encode(Bind(glEnable, GL_BLEND));
-		encode(Bind(glBlendFunc, GetBlendGLFactor(aRenderComponents.colorBlendingSourceFactor()),
+		encode(std::bind(glEnable, GL_BLEND));
+		encode(std::bind(glBlendFunc, GetBlendGLFactor(aRenderComponents.colorBlendingSourceFactor()),
 					 GetBlendGLFactor(aRenderComponents.colorBlendingDestinationFactor())));
 	}
 
 	if (aRenderComponents.faceCullingEnabled()) {
-		encode(Bind(glEnable, GL_CULL_FACE));
-		encode(Bind(glCullFace, (aRenderComponents.cullingFace() == OCullFace::Back) ? GL_BACK : GL_FRONT));
-		encode(Bind(glFrontFace, (aRenderComponents.cullingFrontFace() == OCullFront::CCW) ? GL_CCW : GL_CW));
+		encode(std::bind(glEnable, GL_CULL_FACE));
+		encode(std::bind(glCullFace, (aRenderComponents.cullingFace() == OCullFace::Back) ? GL_BACK : GL_FRONT));
+		encode(std::bind(glFrontFace, (aRenderComponents.cullingFrontFace() == OCullFront::CCW) ? GL_CCW : GL_CW));
 	} else {
-		encode(Bind(glDisable, GL_CULL_FACE));
+		encode(std::bind(glDisable, GL_CULL_FACE));
 	}
 
-	encode(Bind(aRenderComponents.depthTestingEnabled() ? glEnable : glDisable, GL_DEPTH_TEST));
-	encode(Bind(glDepthMask, aRenderComponents.depthBufferWriteEnabled() ? GL_TRUE : GL_FALSE));
+	encode(std::bind(aRenderComponents.depthTestingEnabled() ? glEnable : glDisable, GL_DEPTH_TEST));
+	encode(std::bind(glDepthMask, aRenderComponents.depthBufferWriteEnabled() ? GL_TRUE : GL_FALSE));
 
-	encode(Bind(glBindVertexArray, aRenderComponents.gpuHandleCastTo<GLuint>()));
+	encode(std::bind(glBindVertexArray, aRenderComponents.gpuHandleCastTo<GLuint>()));
 
 	if (aRenderComponents.materialSet() != nullptr && aRenderComponents.materialSet()->count() > 0)
 	{
-		encode(Bind(glBindBufferBase, 
+		encode(std::bind(glBindBufferBase,
 					GL_SHADER_STORAGE_BUFFER,
 					0, 
 					aRenderComponents.materialSet()->gpuHandleCastTo<GLuint>()));
@@ -138,7 +138,7 @@ void OOpenGLRenderCommandEncoder::setRenderComponents(const ORenderComponents& a
 	auto& materialIndexBuffer = aRenderComponents.geometry()->materialIndexBuffer();
 	if (materialIndexBuffer.size() > 0)
 	{
-		encode(Bind(glBindBufferBase, 
+		encode(std::bind(glBindBufferBase,
 					GL_SHADER_STORAGE_BUFFER,
 					1, 
 					materialIndexBuffer.gpuHandleCastTo<GLuint>()));
@@ -248,13 +248,13 @@ void OOpenGLRenderCommandEncoder::draw(ORenderMode aRenderType)
 {
 	switch (aRenderType) {
 	case ORenderMode::Triangle:
-		encode(Bind(glDrawArrays, GL_TRIANGLES, 0, _vertexBuffer->vertexCount()));
+		encode(std::bind(glDrawArrays, GL_TRIANGLES, 0, _vertexBuffer->vertexCount()));
 		break;
 	case ORenderMode::IndexedTriangle:
-		encode(Bind(glDrawElements, GL_TRIANGLES, _indexBuffer->indexCount(), GL_UNSIGNED_INT, nullptr));
+		encode(std::bind(glDrawElements, GL_TRIANGLES, _indexBuffer->indexCount(), GL_UNSIGNED_INT, nullptr));
 		break;
 	case ORenderMode::TriangleStrip:
-		encode(Bind(glDrawArrays, GL_TRIANGLE_STRIP, 0, _vertexBuffer->vertexCount()));
+		encode(std::bind(glDrawArrays, GL_TRIANGLE_STRIP, 0, _vertexBuffer->vertexCount()));
 		break;
 	default:
 		throw OEx("Invalid draw mode.");
@@ -263,15 +263,15 @@ void OOpenGLRenderCommandEncoder::draw(ORenderMode aRenderType)
 
 void OOpenGLRenderCommandEncoder::clearRenderTarget(const OVector4F & aColor)
 {
-	encode(Bind(glClearColor, aColor[OVectorAxis::R], aColor[OVectorAxis::G], aColor[OVectorAxis::B], aColor[OVectorAxis::A]));
-	encode(Bind(glClear, GL_COLOR_BUFFER_BIT));
+	encode(std::bind(glClearColor, aColor[OVectorAxis::R], aColor[OVectorAxis::G], aColor[OVectorAxis::B], aColor[OVectorAxis::A]));
+	encode(std::bind(glClear, GL_COLOR_BUFFER_BIT));
 }
 
 void OOpenGLRenderCommandEncoder::clearDepthBuffer(float aValue)
 {
-	encode(Bind(glDepthMask, GL_TRUE));
-	encode(Bind(glClearDepth, aValue));
-	encode(Bind(glClear, GL_DEPTH_BUFFER_BIT));
+	encode(std::bind(glDepthMask, GL_TRUE));
+	encode(std::bind(glClearDepth, aValue));
+	encode(std::bind(glClear, GL_DEPTH_BUFFER_BIT));
 }
 
 void OOpenGLRenderCommandEncoder::end()
@@ -281,4 +281,3 @@ void OOpenGLRenderCommandEncoder::end()
 	setIndexBuffer(nullptr);
 	clearTextures();
 }
-

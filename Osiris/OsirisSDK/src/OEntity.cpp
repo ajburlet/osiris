@@ -17,12 +17,6 @@ OEntity::~OEntity()
 {
 }
 
-void OEntity::processEvent(const OEvent * evt)
-{
-	if (isDisabled()) return;
-	if (_behavior != NULL) _behavior->processEvent(&_attributes, &_state, evt);  
-}
-
 void OEntity::update(const OTimeIndex & timeIndex, int step_us)
 {
 	if (isDisabled()) return;

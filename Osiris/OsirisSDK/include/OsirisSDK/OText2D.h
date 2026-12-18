@@ -4,6 +4,8 @@
 #include <map>
 
 #include "OsirisSDK/OObject.h"
+#include "OsirisSDK/OEventListener.hpp"
+#include "OsirisSDK/OWindowSystemEvents.h"
 #include "OsirisSDK/OVisualObject.h"
 #include "OsirisSDK/OVectorDefs.h"
 #include "OsirisSDK/defs.h"
@@ -16,7 +18,9 @@ class OFont;
 
  This class enabled the rendering of text on the screen.
  */
-class OAPI OText2D : public OObject, public OVisualObject
+class OAPI OText2D : public OObject,
+                     public OVisualObject,
+                     public OEventListener<OWindowResizeEvent>
 {
 public:
 
@@ -147,10 +151,7 @@ public:
 	 */
 	void render(ORenderingEngine& aRenderingEngine, OMatrixStack* aMatrixStack = nullptr);
 
-	/**
-	 @copydoc OObject::onScreenResize(const OResizeEvent*)
-	 */
-	void onScreenResize(const OResizeEvent* evt);
+	void onEvent(const OWindowResizeEvent& event) override;
 
 private:
 	/**
@@ -158,13 +159,8 @@ private:
 	 */
 	struct Impl;
 	Impl* _impl = nullptr;
+	bool _eventSubscribed = false;
 	/**
 	 @endcond
 	 */
 };
-
-inline OText2D::OText2D(OText2D&& aOther)
-{
-	_impl = aOther._impl;
-	aOther._impl = nullptr;
-}

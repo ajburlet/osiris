@@ -3,16 +3,14 @@
 #include <memory>
 
 #include "OsirisSDK/defs.h"
-#include "OsirisSDK/OEventDefs.h"
+#include "OsirisSDK/OWindowSystem.h"
 
-class OObject;
 class OTimeIndex;
 class OTrashBin;
 template <typename T> class OStats;
 class OCamera;
 class ORenderingEngine;
 class OResourceFactory;
-class OEvent;
 
 #ifndef OAPPLICATION_DEFAULT_POSX
 #define OAPPLICATION_DEFAULT_POSX	200
@@ -144,20 +142,6 @@ public:
 	void setSimulationStep(int aSimulationStep);
 
 	/**
-	 @brief Adds an OObject class object as event recipient for given type.
-	 @param eventType Event type.
-	 @param recipient Object that will receive the events.
-	 */
-	void addEventRecipient(OEventType aEventType, OObject* aRecipient);
-
-	/**
-	 @brief Removes an OObject class object as event recipient for given type.
-	 @param eventType Event type.
-	 @param recipient Object that will receive the events.
-	 */
-	void removeEventRecipient(OEventType eventType, OObject* recipient);
-
-	/**
 	 @brief Initializes the application and starts the main loop.
 	*/
 	void start();
@@ -220,21 +204,6 @@ protected:
 	virtual void clearScreen();
 
 	/**
-	 @brief Returns the number of event recipients for a given event type.
-	 */
-	int eventRecipientCount(OEventType aType);
-
-	/**
-	 @brief Queue event to be processed by the application and the subscribed OOBject class objects.
-	 */
-	void queueEvent(OEvent* aEvent);
-
-	/**
-	 @brief Process event queue.
-	 */
-	void processEvents();
-
-	/**
 	 @brief Method called on each simulation iteration.
 	 @brief timeIndex Time index.
 	 @brief step_us Simulation step in microseconds.
@@ -251,6 +220,7 @@ private:
 	 @cond HIDDEN
 	 */
 	struct Impl;
+	std::unique_ptr<OWindowSystem> _windowSystem;
 	std::unique_ptr<Impl> _impl;
 	static OApplication* _activeInstance;
 	/**
@@ -261,12 +231,4 @@ private:
 	 Single loop iteration handling.
 	 */
 	void loopIteration();
-
-	static void keyboardCallback(unsigned char key, int mouse_x, int mouse_y);
-	static void keyboardUpCallback(unsigned char key, int mouse_x, int mouse_y);
-	static void mouseCallback(int button, int state, int x, int y);
-	static void mouseActiveMoveCallback(int x, int y);
-	static void mousePassiveMoveCallback(int x, int y);
-	static void resizeCallback(int width, int height);
-	static void displayCallback();
 };

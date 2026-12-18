@@ -14,6 +14,10 @@
         "xhash": "cpp",
         "xlocmon": "cpp",
         "xstring": "cpp",
-        "xtree": "cpp"
+        "xtree": "cpp",
+        "format": "cpp",
+        "ranges": "cpp",
+        "span": "cpp",
+        "xutility": "cpp"
     }
 }

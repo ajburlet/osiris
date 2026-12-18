@@ -1,8 +1,6 @@
 
 include_directories(
 	${PROJECT_SOURCE_DIR}/OsirisSDK/include
-	${PROJECT_SOURCE_DIR}/dependencies/glload/include
-	${PROJECT_SOURCE_DIR}/dependencies/FreeGLUT/freeglut/freeglut/include
 	${PROJECT_SOURCE_DIR}/dependencies/glm
 	)
 link_directories(
@@ -22,4 +20,3 @@ target_compile_features(OsirisDemo PRIVATE cxx_std_23)
 #set_property(TARGET OsirisDemo PROPERTY CXX_STANDARD 23)
 
 target_link_libraries(OsirisDemo OsirisSDK)
-

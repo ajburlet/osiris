@@ -42,15 +42,12 @@ void DemoSimulation::init()
 	camera()->setCameraLimits(1.0f, 100.0f);
 
 	/* set camera movement keys */
-	_camCtrl.setMoveEventKey(OKeyCode::a, OCameraController::MoveLeft);
-	_camCtrl.setMoveEventKey(OKeyCode::s, OCameraController::MoveBack);
-	_camCtrl.setMoveEventKey(OKeyCode::d, OCameraController::MoveRight);
-	_camCtrl.setMoveEventKey(OKeyCode::w, OCameraController::MoveForward);
-	_camCtrl.setMoveEventKey(OKeyCode::q, OCameraController::MoveUp);
-	_camCtrl.setMoveEventKey(OKeyCode::e, OCameraController::MoveDown);
-	
-	/* subscribe to keyboard event */
-	addEventRecipient(OEventType::KeyboardPressEvent, this);
+	_camCtrl.setMoveEventKey(OKey::A, OCameraController::MoveLeft);
+	_camCtrl.setMoveEventKey(OKey::S, OCameraController::MoveBack);
+	_camCtrl.setMoveEventKey(OKey::D, OCameraController::MoveRight);
+	_camCtrl.setMoveEventKey(OKey::W, OCameraController::MoveForward);
+	_camCtrl.setMoveEventKey(OKey::Q, OCameraController::MoveUp);
+	_camCtrl.setMoveEventKey(OKey::E, OCameraController::MoveDown);
 
 	resourceFactory().registerFile(OResourceFactory::FileType::WavefrontObjectFile,
 					OSIRIS_DEMO_BASEDIR "/Meshes/ColorCube.obj",
@@ -188,15 +185,16 @@ void DemoSimulation::update(const OTimeIndex & idx, int step_us)
 	_cameraText->setContent(buff);
 }
 
-void DemoSimulation::onKeyboardPress(const OKeyboardPressEvent * evt)
+void DemoSimulation::onEvent(const OKeyEvent& event)
 {
-	switch (evt->code()) {
-	case OKeyCode::Space:
+	if (event.action != OButtonAction::Press) return;
+	switch (event.keyCode) {
+	case OKey::Space:
 		if (targetFPS() == 0) setTargetFPS(40);
 		else setTargetFPS(0);
 		break;
 		
-	case OKeyCode::o:
+	case OKey::O:
 		camera()->setPosition(OVector3F(3.0f, 1.5f, 7.0f));
 		camera()->state()->setMotionComponent(1, OVector3F(0.0f, 0.0f, 0.0f), OState::Scene);
 		camera()->state()->setMotionComponent(2, OVector3F(0.0f, 0.0f, 0.0f), OState::Scene);
@@ -205,4 +203,3 @@ void DemoSimulation::onKeyboardPress(const OKeyboardPressEvent * evt)
 		break;
 	}
 }
-
